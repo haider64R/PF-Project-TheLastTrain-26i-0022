@@ -285,6 +285,51 @@ bool handleUnlockCabinetCommand(const char* code, int currentfloor, int currentr
     return valid;
 }
 
+static const char* connectionName(char connection) {
+    switch (connection) {
+        case CONN_DOOR: return "Door";
+        case CONN_WINDOW: return "Window";
+        case CONN_LOCKED_DOOR: return "Locked door";
+        case conn_STAIR: return "Stairs";
+        case conn_LIFT1: return "Lift 1";
+        case conn_LIFT2: return "Lift 2";
+        default: return "";
+    }
+}
+
+static void showNearbyExits(
+    int currentfloor, int currentroom,
+    const char horizontalconn[NUM_FLOORS][ROOMS_PER_FLOOR - 1],
+    const char inventory[MAX_INVENTORY_CAPACITY], int inventorycount,
+    int trips, bool lift2operational) {
+    printHeader("NEARBY EXITS");
+    bool hasExit = false;
+    for (int floor = 1; floor <= NUM_FLOORS; floor++) {
+        for (int room = 1; room <= ROOMS_PER_FLOOR; room++) {
+            char connection;
+            if (!isDirectlyConnected(currentfloor, currentroom, floor, room,
+                                     horizontalconn, connection)) continue;
+
+            hasExit = true;
+            cout << "  F" << floor << "-R" << room << "   " << connectionName(connection);
+            if (!canTraverse(floor, room, connection, inventory, inventorycount,
+                             trips, lift2operational)) {
+                const char* requirement = "Needs Master Key";
+                if (connection == conn_LIFT2) {
+                    if (lift2operational) requirement = "Needs Lift Pass";
+                    else if (!hasItem(inventory, inventorycount, ENT_EMERGENCY_CARD))
+                        requirement = "Offline - needs Emergency Access Card and a trip";
+                    else requirement = "Offline - no emergency trips remaining";
+                }
+                cout << COLOR_YELLOW << "   " << requirement << COLOR_CYAN;
+            }
+            cout << '\n';
+        }
+    }
+    if (!hasExit) cout << "  No direct exits from this room.\n";
+    cout << '\n';
+}
+
 void pauseBeforeNextTurn(){
     bool proceed = false;
     int answer;
@@ -302,7 +347,7 @@ void pauseBeforeNextTurn(){
     }
 }
 
-void runSimulation(int& playerfloor, int& playerroom, int& energy, int& time, int& score, char inventory[MAX_INVENTORY_CAPACITY], int& inventorycount, bool objectives[NUM_OBJECTIVES], int& trips, char horizontalconn[NUM_FLOORS][ROOMS_PER_FLOOR - 1], char roomentities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM], int entitycounts[NUM_FLOORS][ROOMS_PER_FLOOR]) {
+static void showMissionBriefing() {
     clearScreen();
     printBand("Terminal : Fast ISB", COLOR_YELLOW);
     printBand("", COLOR_BAND_TITLE);
@@ -319,6 +364,80 @@ void runSimulation(int& playerfloor, int& playerroom, int& energy, int& time, in
          << COLOR_YELLOW << "  Starting location\n" << COLOR_CYAN
          << "  Floor 1-" << NUM_FLOORS << "   |   Room 1-" << ROOMS_PER_FLOOR
          << "   |   Example: 1 1\n\n";
+}
+
+static void showTurnControls() {
+    printHeader("TURN CONTROLS");
+    cout<<"  1  Move                                  6  Building Map"<<endl;
+    cout<<"  2  Inspect Room                          7  Objectives"<<endl;
+    cout<<"  3  Collect Item                          8  Save Game"<<endl;
+    cout<<"  4  Use Item                              9  Load Game"<<endl;
+    cout<<"  5  Unlock Cabinet                       10  Symbols & Help"<<endl;
+    cout<<"                            0  Quit"<<endl;
+    cout<<COLOR_CYAN<<"----------------------------------------------------------------"<<endl;
+}
+
+static void showMissionResult(int score, int energy, int time,
+                              const bool objectives[NUM_OBJECTIVES]) {
+    cout << '\n';
+    if(objectives[OBJ_MISSION_WON]){
+        printBand("MISSION REPORT  /  VICTORY", COLOR_BAND_WIN);
+        cout<<COLOR_GREEN<<"Both rescues complete and train ready."<<COLOR_CYAN<<endl;}
+    else if(objectives[OBJ_MISSION_FAILED]){
+        printBand("MISSION REPORT  /  FAILED", COLOR_BAND_LOSS);
+        if(energy<=0){
+            cout<<COLOR_RED<<"Reason       Energy depleted."<<COLOR_CYAN<<endl;}
+        if(time<=0){
+            cout<<COLOR_RED<<"Reason       Time depleted."<<COLOR_CYAN<<endl;}}
+    else{
+        printBand("MISSION REPORT  /  SESSION ENDED", COLOR_BAND_EXIT);
+        cout<<COLOR_YELLOW<<"Mission incomplete."<<COLOR_CYAN<<endl;}
+    cout<<"Score        "<<score<<" / 520"<<endl;
+    cout<<"Energy       "<<energy<<" / "<<MAX_ENERGY<<endl;
+    cout<<"Time         "<<time<<" / "<<MAX_TIME<<endl;
+    cout<<"Passenger    ";
+    if(objectives[OBJ_PASSENGER_RESCUED]){
+        cout<<COLOR_GREEN<<"Rescued"<<COLOR_CYAN<<endl;}
+    else{
+        cout<<COLOR_YELLOW<<"Not rescued"<<COLOR_CYAN<<endl;}
+    cout<<"Cat          ";
+    if(objectives[OBJ_CAT_SECURED]){
+        cout<<COLOR_GREEN<<"Secured"<<COLOR_CYAN<<endl;}
+    else{
+        cout<<COLOR_YELLOW<<"Not secured"<<COLOR_CYAN<<endl;}
+    cout<<"Train        ";
+    if(objectives[OBJ_TRAIN_PREPARED]){
+        cout<<COLOR_GREEN<<"Prepared"<<COLOR_CYAN<<endl;}
+    else{
+        cout<<COLOR_YELLOW<<"Not prepared"<<COLOR_CYAN<<endl;}
+    int completed = 0;
+    for(int i=0; i<OBJ_MISSION_WON; i++){
+        if(objectives[i]){
+            completed++;}}
+    cout<<"Objectives   "<<completed<<" / "<<OBJ_MISSION_WON<<" completed"<<endl;
+    cout<<COLOR_CYAN<<"----------------------------------------------------------------"<<endl;
+    cout<<COLOR_CYAN<<"Session report: out/game_summary.txt"<<endl;
+}
+
+static void appendSessionAudit(const int actioncounts[6], int energynet, int timenet) {
+    ofstream audit("out/game_summary.txt", ios::app);
+    if(audit.is_open()){
+        audit<<endl<<"SESSION AUDIT - this program run only"<<endl;
+        audit<<"Counters include actions before and after loading; they are not saved game progress."<<endl;
+        const char* actions[6] = {"Successful moves", "Inspections", "Items collected", "Items used", "Cabinet unlocks", "Rejected actions"};
+        for(int i=0; i<6; i++){
+            audit<<actions[i]<<": "<<actioncounts[i]<<endl;}
+        audit<<"Net energy change from actions: "<<energynet<<endl;
+        audit<<"Net time change from actions: "<<timenet<<endl;
+        audit.close();
+        if(audit.fail()){
+            cout<<COLOR_RED<<"Could not finish writing the session audit."<<COLOR_CYAN<<endl;}}
+    else{
+        cout<<COLOR_RED<<"Could not write the session report. Check that out/ exists."<<COLOR_CYAN<<endl;}
+}
+
+void runSimulation(int& playerfloor, int& playerroom, int& energy, int& time, int& score, char inventory[MAX_INVENTORY_CAPACITY], int& inventorycount, bool objectives[NUM_OBJECTIVES], int& trips, char horizontalconn[NUM_FLOORS][ROOMS_PER_FLOOR - 1], char roomentities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM], int entitycounts[NUM_FLOORS][ROOMS_PER_FLOOR]) {
+    showMissionBriefing();
 
     int actioncounts[6] = {};
     int energynet = 0, timenet = 0;
@@ -341,14 +460,7 @@ void runSimulation(int& playerfloor, int& playerroom, int& energy, int& time, in
         clearScreen();
         renderAsciiBuilding(playerfloor, playerroom, roomentities, entitycounts);
         renderDashboard(playerfloor, playerroom, energy, time, score, inventory, inventorycount, trips);
-        printHeader("TURN CONTROLS");
-        cout<<"  1  Move                                  6  Building Map"<<endl;
-        cout<<"  2  Inspect Room                          7  Objectives"<<endl;
-        cout<<"  3  Collect Item                          8  Save Game"<<endl;
-        cout<<"  4  Use Item                              9  Load Game"<<endl;
-        cout<<"  5  Unlock Cabinet                       10  Symbols & Help"<<endl;
-        cout<<"                            0  Quit"<<endl;
-        cout<<COLOR_CYAN<<"----------------------------------------------------------------"<<endl;
+        showTurnControls();
         cout<<COLOR_HEADING<<"Choice: "<<COLOR_CYAN;
         int choice;
         if(!(cin>>choice)){
@@ -364,6 +476,8 @@ void runSimulation(int& playerfloor, int& playerroom, int& energy, int& time, in
         if(choice==1){
             action = true;
             int targetfloor, targetroom;
+            showNearbyExits(playerfloor, playerroom, horizontalconn, inventory,
+                            inventorycount, trips, objectives[OBJ_LIFT2_ACTIVE]);
             cout<<COLOR_HEADING<<"Enter destination floor and room: "<<COLOR_CYAN;
             if(cin>>targetfloor>>targetroom){
                 valid = handleMoveCommand(targetfloor, targetroom, playerfloor, playerroom, energy, time, horizontalconn, inventory, inventorycount, trips, objectives[OBJ_LIFT2_ACTIVE]);}}
@@ -476,57 +590,7 @@ void runSimulation(int& playerfloor, int& playerroom, int& energy, int& time, in
     if(energy<=0 || time<=0){
         objectives[OBJ_MISSION_FAILED] = true;
         objectives[OBJ_MISSION_WON] = false;}
-    cout << '\n';
-    if(objectives[OBJ_MISSION_WON]){
-        printBand("MISSION REPORT  /  VICTORY", COLOR_BAND_WIN);
-        cout<<COLOR_GREEN<<"Both rescues complete and train ready."<<COLOR_CYAN<<endl;}
-    else if(objectives[OBJ_MISSION_FAILED]){
-        printBand("MISSION REPORT  /  FAILED", COLOR_BAND_LOSS);
-        if(energy<=0){
-            cout<<COLOR_RED<<"Reason       Energy depleted."<<COLOR_CYAN<<endl;}
-        if(time<=0){
-            cout<<COLOR_RED<<"Reason       Time depleted."<<COLOR_CYAN<<endl;}}
-    else{
-        printBand("MISSION REPORT  /  SESSION ENDED", COLOR_BAND_EXIT);
-        cout<<COLOR_YELLOW<<"Mission incomplete."<<COLOR_CYAN<<endl;}
-    cout<<"Score        "<<score<<" / 520"<<endl;
-    cout<<"Energy       "<<energy<<" / "<<MAX_ENERGY<<endl;
-    cout<<"Time         "<<time<<" / "<<MAX_TIME<<endl;
-    cout<<"Passenger    ";
-    if(objectives[OBJ_PASSENGER_RESCUED]){
-        cout<<COLOR_GREEN<<"Rescued"<<COLOR_CYAN<<endl;}
-    else{
-        cout<<COLOR_YELLOW<<"Not rescued"<<COLOR_CYAN<<endl;}
-    cout<<"Cat          ";
-    if(objectives[OBJ_CAT_SECURED]){
-        cout<<COLOR_GREEN<<"Secured"<<COLOR_CYAN<<endl;}
-    else{
-        cout<<COLOR_YELLOW<<"Not secured"<<COLOR_CYAN<<endl;}
-    cout<<"Train        ";
-    if(objectives[OBJ_TRAIN_PREPARED]){
-        cout<<COLOR_GREEN<<"Prepared"<<COLOR_CYAN<<endl;}
-    else{
-        cout<<COLOR_YELLOW<<"Not prepared"<<COLOR_CYAN<<endl;}
-    int completed = 0;
-    for(int i=0; i<OBJ_MISSION_WON; i++){
-        if(objectives[i]){
-            completed++;}}
-    cout<<"Objectives   "<<completed<<" / "<<OBJ_MISSION_WON<<" completed"<<endl;
-    cout<<COLOR_CYAN<<"----------------------------------------------------------------"<<endl;
-    cout<<COLOR_CYAN<<"Session report: out/game_summary.txt"<<endl;
+    showMissionResult(score, energy, time, objectives);
     writeGameSummaryReport("out/game_summary.txt", score, energy, time, objectives, objectives[OBJ_MISSION_WON]);
-    ofstream audit("out/game_summary.txt", ios::app);
-    if(audit.is_open()){
-        audit<<endl<<"SESSION AUDIT - this program run only"<<endl;
-        audit<<"Counters include actions before and after loading; they are not saved game progress."<<endl;
-        const char* actions[6] = {"Successful moves", "Inspections", "Items collected", "Items used", "Cabinet unlocks", "Rejected actions"};
-        for(int i=0; i<6; i++){
-            audit<<actions[i]<<": "<<actioncounts[i]<<endl;}
-        audit<<"Net energy change from actions: "<<energynet<<endl;
-        audit<<"Net time change from actions: "<<timenet<<endl;
-        audit.close();
-        if(audit.fail()){
-            cout<<COLOR_RED<<"Could not finish writing the session audit."<<COLOR_CYAN<<endl;}}
-    else{
-        cout<<COLOR_RED<<"Could not write the session report. Check that out/ exists."<<COLOR_CYAN<<endl;}
+    appendSessionAudit(actioncounts, energynet, timenet);
 }
