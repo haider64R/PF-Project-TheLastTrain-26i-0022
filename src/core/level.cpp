@@ -1,7 +1,6 @@
 #include "level.h"
 #include "util.h"
 #include <fstream>
-#include <iomanip>
 #include <iostream>
 using namespace std;
 // Modular implementation using primitive arrays for map parsing and verification
@@ -125,42 +124,65 @@ bool loadBuildingMap(const char* filename, char horizontalconn[NUM_FLOORS][ROOMS
 
 }
 
-bool loadInitialState(const char* filename, int& playerfloor, int& playerroom, int& energy, int& time, int& score, char inventory[MAX_INVENTORY_CAPACITY], int& inventorycount, bool objectives[NUM_OBJECTIVES], int& trips){
-    bool valid = false;
+bool loadInitialState(
+    const char* filename, int& playerfloor, int& playerroom,
+    int& energy, int& time, int& score,
+    char inventory[MAX_INVENTORY_CAPACITY], int& inventorycount,
+    bool objectives[NUM_OBJECTIVES], int& trips
+) {
     ifstream file(filename);
-    if(file.is_open()==false) return valid;
-    playerfloor = 0;
-    playerroom = 0;
-    energy = INITIAL_ENERGY;
-    time = INITIAL_TIME;
-    score = INITIAL_SCORE;
-    trips = 0;
-    inventorycount = 0;
-    for(int i=0; i<MAX_INVENTORY_CAPACITY; i++){
-        inventory[i] = ENT_NONE;}
-    for(int i=0; i<NUM_OBJECTIVES; i++){
-        objectives[i] = false;}
-    bool energyfound = false, timefound = false, scorefound = false;
-    char key[MAX_LINE_LEN];
+    if (!file) return false;
+
+    const int limits[3] = {MAX_ENERGY, MAX_TIME, 520};
+    int values[3] = {};
+    bool found[3] = {};
     char line[MAX_LINE_LEN];
-    while(file >> setw(MAX_LINE_LEN) >> key){
-        int keylength = 0;
-        while(key[keylength]!='\0'){
-            keylength++;}
-        if(keylength==MAX_LINE_LEN-1) return valid;
-        if(stringEquals(key, "INITIAL_ENERGY:")){
-            if(!(file >> energy)) return valid;
-            energyfound = true;}
-        else if(stringEquals(key, "INITIAL_TIME:")){
-            if(!(file >> time)) return valid;
-            timefound = true;}
-        else if(stringEquals(key, "INITIAL_SCORE:")){
-            if(!(file >> score)) return valid;
-            scorefound = true;}
-        file.getline(line, MAX_LINE_LEN);}
-    if(file.bad() || (file.fail() && file.eof()==false)) return valid;
-    if(energyfound==false || timefound==false || scorefound==false) return valid;
-    if(energy<0 || energy>MAX_ENERGY || time<0 || time>MAX_TIME || score<0 || score>520) return valid;
-    valid = true;
-    return valid;
+
+    while (file.getline(line, MAX_LINE_LEN)) {
+        int colon = 0;
+        while (line[colon] != ':' && line[colon] != '\0') {
+            colon++;
+        }
+        if (line[colon] == '\0') continue;
+
+        line[colon] = '\0';
+        char* value = &line[colon + 1];
+        trimWhitespace(line);
+
+        int index;
+        if (stringEquals(line, "INITIAL_ENERGY")) index = 0;
+        else if (stringEquals(line, "INITIAL_TIME")) index = 1;
+        else if (stringEquals(line, "INITIAL_SCORE")) index = 2;
+        else continue;
+
+        trimWhitespace(value);
+        if (found[index] || value[0] == '\0') return false;
+
+        int number = 0;
+        for (int i = 0; value[i] != '\0'; i++) {
+            if (value[i] < '0' || value[i] > '9') return false;
+            number = number * 10 + (value[i] - '0');
+            if (number > limits[index]) return false;
+        }
+
+        values[index] = number;
+        found[index] = true;
+    }
+
+    if (file.bad() || (file.fail() && !file.eof())) return false;
+    if (!found[0] || !found[1] || !found[2]) return false;
+
+    energy = values[0];
+    time = values[1];
+    score = values[2];
+    playerfloor = playerroom = trips = inventorycount = 0;
+
+    for (int i = 0; i < MAX_INVENTORY_CAPACITY; i++) {
+        inventory[i] = ENT_NONE;
+    }
+    for (int i = 0; i < NUM_OBJECTIVES; i++) {
+        objectives[i] = false;
+    }
+
+    return true;
 }
