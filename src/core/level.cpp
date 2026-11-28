@@ -93,13 +93,24 @@ bool loadBuildingMap(const char* filename, char horizontalconn[NUM_FLOORS][ROOMS
             for(int r=0; r<ROOMS_PER_FLOOR-1; r++){
                 int start = 15+r*12;
                 int end = 22+r*12;
-                for(int i=start; i<end; i++){
-                    if(line[i]==' ' || line[i]=='\t') continue;
-                    if(line[i]=='L' && line[i+1]=='1'){
-                        horizontalconn[floor-1][r] = conn_LIFT1;}
-                    else{
-                        horizontalconn[floor-1][r] = line[i];}
-                    break;}}
+                char connection = CONN_NONE;
+                for (int i = start; i < end; i++) {
+                    char symbol = line[i];
+                    if (symbol == ' ' || symbol == '\t') continue;
+                    if (connection != CONN_NONE) return false;
+
+                    if (symbol == CONN_LOCKED_DOOR && i + 1 < end && line[i + 1] == '1') {
+                        connection = conn_LIFT1;
+                        i++;
+                    } else if (symbol == CONN_DOOR || symbol == CONN_WINDOW ||
+                               symbol == CONN_LOCKED_DOOR || symbol == CONN_SOLID_WALL) {
+                        connection = symbol;
+                    } else {
+                        return false;
+                    }
+                }
+                horizontalconn[floor-1][r] = connection;
+            }
             if(!file.getline(objects, MAX_LINE_LEN)) return false;
             int objectlength = 0;
             while(objects[objectlength]!='\0'){
