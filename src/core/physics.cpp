@@ -60,8 +60,8 @@ bool isDirectlyConnected( int fromF, int fromR, int toF, int toR, const char hor
     contype = CONN_NONE;
     bool valid = true;
     if (fromF < 1 || fromF > NUM_FLOORS || toF < 1 || toF > NUM_FLOORS || fromR < 1 || fromR > ROOMS_PER_FLOOR || toR < 1 || toR > ROOMS_PER_FLOOR) 
-        valid = false;
-    if (valid==false) return valid;
+        return  false;
+    
 
     if(fromF==toF && (fromR ==  1 + toR  || toR ==  1+fromR)){
         int smallerroom;

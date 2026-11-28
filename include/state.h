@@ -9,6 +9,10 @@ const char CONN_DOOR        = 'D'; // Ordinary door
 const char CONN_WINDOW      = 'W'; // Window traversal
 const char CONN_LOCKED_DOOR = 'L'; // Locked door (requires Master Key)
 const char CONN_SOLID_WALL  = '#'; // Wall partition (impassable)
+const char conn_STAIR = 'S'; // for stairs added this myself 
+const char conn_LIFT1 = '1'; // for lift 1
+const char conn_LIFT2 = '2'; // for lift 2
+
 
 // Entity / Item Character Symbols (Stored in 2D/3D char arrays)
 const char ENT_NONE             = ' ';
