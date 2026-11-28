@@ -1,0 +1,6 @@
+.DS_Store
+/build/
+/last_train
+/last_train.exe
+/out/*
+!/out/sample-run/

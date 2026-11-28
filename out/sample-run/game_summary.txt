@@ -1,0 +1,34 @@
+THE LAST TRAIN *-GAME SUMMARY-* 
+Result: Victory!! :) 
+Score: 520
+Remaining Energy: 21
+Remaining Time: 1
+
+Objectives:
+Collect Master Key: Yes
+Find Clue 4: Yes
+Find Clue 2: Yes
+Find Clue 7: Yes
+Unlock Cabinet: Yes
+Collect Train Key: Yes
+Collect Fuse: Yes
+Install Fuse: Yes
+Collect Lift Pass: Yes
+Activate Lift 2: Yes
+Rescue Passenger: Yes
+Collect Cat Carrier: Yes
+Secure Cat: Yes
+Prepare Train: Yes
+Win Mission: Yes
+Mission Failed: No
+
+SESSION AUDIT - this program run only
+Counters include actions before and after loading; they are not saved game progress.
+Successful moves: 30
+Inspections: 3
+Items collected: 9
+Items used: 4
+Cabinet unlocks: 1
+Rejected actions: 0
+Net energy change from actions: -79
+Net time change from actions: -49
