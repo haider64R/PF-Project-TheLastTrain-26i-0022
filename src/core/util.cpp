@@ -1,10 +1,16 @@
 #include "util.h"
 #include <iostream>
-#include <iomanip>
+
 using namespace std;
 
 int clampInt(int n , int minimum , int maximum){
-    return (n<minimum)?minimum : (n>maximum)? maximum : n;
+    int value;
+    if (n<minimum) value = minimum;
+    else{
+        if (n>maximum) value = maximum;
+        else value = n;
+    }
+    return value;
 }
 // Primitive helper utilities, clamping, and screen control
 
@@ -16,16 +22,20 @@ bool stringEquals(const char*a ,const char*b){
         if (a[i]=='\0' ||b[i]=='\0' ) exit = true;
         if(a[i]!=b[i]) same = false;
         i++;
-
     }
     return same;
 }
 
 void printHeader(const char*title){
-    cout<<endl;
-    cout<<"///====================\\\\\\"<<endl;
-    cout << setw(19)<< title<< endl;
-    cout<<"///====================\\\\\\"<<endl;
+    cout<<COLOR_HEADING<<endl;
+    cout<<"-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+"<<endl;
+    int length = 0;
+    while(title[length]!='\0'){
+        length++;}
+    for(int i=0; i<(64-length)/2; i++){
+        cout<<' ';}
+    cout<<title<<endl;
+    cout<<"-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+"<<COLOR_CYAN<<endl;
 }
 
 void clearScreen() {
@@ -49,3 +59,4 @@ void trimWhitespace(char* str) {
 
     str[destination] = '\0';
 }
+
