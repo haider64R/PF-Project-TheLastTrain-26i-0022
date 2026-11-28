@@ -15,7 +15,7 @@ const char* const roomnames[NUM_FLOORS][ROOMS_PER_FLOOR] = {
 
 // Terminal UI and dashboard rendering using primitive parameters
 void renderObjectivesChecklist(const bool objectives[NUM_OBJECTIVES]){
-    printHeader("Objectives");
+    printHeader("OBJECTIVES");
     const char* names[NUM_OBJECTIVES] = {
         "Collect Master Key",
         "Find Clue 4",
@@ -48,20 +48,25 @@ void renderRoomDetails(int floor, int room, const char roomentities[NUM_FLOORS][
     if(floor<1 || floor>NUM_FLOORS || room<1 || room>ROOMS_PER_FLOOR || entitycount<0 || entitycount>MAX_ENTITIES_PER_ROOM){
         cout<<COLOR_RED<<"Invalid room details."<<COLOR_CYAN<<endl;
         return;}
-    printHeader("Room Details");
-    cout<<COLOR_CYAN<<"F"<<floor<<"-R"<<room;
-    if(floor>=1 && floor<=NUM_FLOORS && room>=1 && room<=ROOMS_PER_FLOOR){
-        cout<<" - "<<roomnames[floor-1][room-1];}
-    cout<<COLOR_CYAN<<endl;
-    if(entitycount==0) cout<<"Room is empty."<<endl;
-    else {  
-        for(int i=0; i<entitycount; i++){
-            char symbol = roomentities[floor-1][room-1][i];
-            cout<<"  "<<COLOR_YELLOW<<symbol<<COLOR_CYAN<<"  "<<getEntityName(symbol)<<endl;}}
+    printHeader("ROOM INSPECTION");
+    cout << "  Location   F" << floor << "-R" << room
+         << " - " << roomnames[floor - 1][room - 1] << '\n';
+    if (entitycount == 0) {
+        cout << "  Room is empty.\n";
+        return;
+    }
+
+    cout << "  Contents\n";
+    for (int i = 0; i < entitycount; i++) {
+        char symbol = roomentities[floor - 1][room - 1][i];
+        cout << "    " << COLOR_YELLOW << symbol << COLOR_CYAN
+             << "  " << getEntityName(symbol) << '\n';
+    }
 }
 
 void renderDashboard(int playerfloor, int playerroom, int energy, int time, int score, const char inventory[MAX_INVENTORY_CAPACITY], int inventorycount, int trips){
-    printHeader("THE LAST TRAIN");
+    cout << '\n';
+    printBand("FIELD STATUS", COLOR_BAND_TITLE);
     cout<<COLOR_CYAN<<"Location   F"<<playerfloor<<"-R"<<playerroom;
     if(playerfloor>=1 && playerfloor<=NUM_FLOORS && playerroom>=1 && playerroom<=ROOMS_PER_FLOOR){
         cout<<" - "<<roomnames[playerfloor-1][playerroom-1];}

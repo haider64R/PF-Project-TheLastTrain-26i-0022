@@ -12,7 +12,7 @@ mkdir -p out
 ./last_train
 ```
 
-Enter a starting floor and room, such as `4 2`. Pick an action from the numbered menu and enter `1` when prompted to continue. Option 10 lists item symbols and action costs.
+Enter a starting floor and room, such as `4 2`. Pick an action from the numbered menu and enter `1` when prompted to continue. Option 9 loads a save, and option 10 lists item symbols and action costs.
 
 ## Project files
 

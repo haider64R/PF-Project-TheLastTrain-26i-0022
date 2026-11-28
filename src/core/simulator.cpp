@@ -6,28 +6,59 @@
 #include "util.h"
 #include <iostream>
 #include <fstream>
+#include <iomanip>
 #include "level.h"
 using namespace std;
 // Modular simulation loop using primitive variables
 
-void showhelp(){
+static void showhelp() {
     printHeader("SYMBOLS & HELP");
+
+    cout << '\n' << COLOR_YELLOW << "  01 / ROOM & ITEM SYMBOLS\n" << COLOR_CYAN;
     const char symbols[] = "<)\\4*~;(!%$27^@&";
-    for(int i=0; symbols[i]!='\0'; i++){
-        cout<<"  "<<COLOR_YELLOW<<symbols[i]<<COLOR_CYAN<<"  "<<getEntityName(symbols[i])<<endl;}
-    cout<<endl;
-    cout<<COLOR_CYAN<<"D = Door   W = Window   L = Locked Door   # = Solid Wall"<<endl;
-    cout<<COLOR_CYAN<<"S = Stairs   L1 = Lift 1   L2 = Lift 2"<<endl;
-    cout<<"Inspect rooms to discover clues. Enter symbols when collecting or using."<<endl;
-    cout<<"Medical Kit: use at F4-R1. Cat Carrier: use at F3-R3."<<endl;
-    cout<<"Fuse: use at F3-R4. Train Key: use at F5-R2."<<endl;
-    cout<<"Master Key, Lift Pass and Emergency Card work when carried."<<endl;
-    cout<<"Energy Packs, Toolkit and Observation Token apply bonuses on collection."<<endl;
-    cout<<"Save before quitting. The map shows current items and refreshes after successful actions."<<endl;
-    cout<<endl;
-    cout<<COLOR_CYAN<<"Move costs  \nEnergy ( door or stairs : 2 , window : 3 , lift : 4. )"<<endl;
-    cout<<COLOR_CYAN<<"Time ( door or stairs : 1 , window : 2 , lift : 3 )"<<endl;
-    cout<<COLOR_CYAN<<"Inspect, collect, use and unlock cost 1 for both energy and time. Viewing is free."<<endl;
+    const int symbolCount = sizeof(symbols) - 1;
+    for (int i = 0; i < symbolCount; i += 2) {
+        cout << "    " << COLOR_YELLOW << symbols[i] << COLOR_CYAN << "  "
+             << left << setw(28) << getEntityName(symbols[i]) << right;
+        if (i + 1 < symbolCount) {
+            cout << COLOR_YELLOW << symbols[i + 1] << COLOR_CYAN << "  "
+                 << getEntityName(symbols[i + 1]);
+        }
+        cout << '\n';
+    }
+
+    cout << '\n' << COLOR_YELLOW << "  02 / MAP CONNECTIONS\n" << COLOR_CYAN
+         << "    D  Door          W  Window       L  Locked door\n"
+         << "    #  Solid wall    S  Stairs\n"
+         << "    L1 Lift 1        L2 Lift 2\n";
+
+    cout << '\n' << COLOR_YELLOW << "  03 / ACTION COSTS\n" << COLOR_CYAN
+         << "    " << left << setw(33) << "Action" << right
+         << setw(8) << "Energy" << setw(8) << "Time" << '\n';
+    const char* actions[] = {
+        "Door or stairs", "Window", "Lift",
+        "Inspect, collect, use, unlock", "View map, objectives or help"
+    };
+    const int energyCosts[] = {
+        -COST_MOVE_ORDINARY_ENERGY, -COST_MOVE_WINDOW_ENERGY, -COST_MOVE_LIFT_ENERGY,
+        -COST_ITEM_USE_ENERGY, 0
+    };
+    const int timeCosts[] = {
+        -COST_MOVE_ORDINARY_TIME, -COST_MOVE_WINDOW_TIME, -COST_MOVE_LIFT_TIME,
+        -COST_ITEM_USE_TIME, 0
+    };
+    for (int i = 0; i < 5; i++) {
+        cout << "    " << left << setw(33) << actions[i] << right
+             << setw(8) << energyCosts[i] << setw(8) << timeCosts[i] << '\n';
+    }
+
+    cout << '\n' << COLOR_YELLOW << "  04 / FIELD NOTES\n" << COLOR_CYAN
+         << "    Inspect rooms for clues. Type the symbol to collect or use.\n"
+         << "    F4-R1  Medical Kit       F3-R3  Cat Carrier\n"
+         << "    F3-R4  Fuse              F5-R2  Train Key\n"
+         << "    Carry the Master Key, Lift Pass or Emergency Card to use it.\n"
+         << "    Packs, Toolkit and Observation Token boost on pickup.\n"
+         << "    The live map updates as you play. Save before quitting.\n";
 }
 
 bool handleMoveCommand(int targetfloor, int targetroom, int& currentfloor, int& currentroom, int& energy, int& time, const char horizontalconn[NUM_FLOORS][ROOMS_PER_FLOOR - 1], const char inventory[MAX_INVENTORY_CAPACITY], int inventorycount, int& trips, bool lift2operational){
@@ -271,16 +302,29 @@ void pauseBeforeNextTurn(){
     }
 }
 
-void runSimulation(int& playerfloor, int& playerroom, int& energy, int& time, int& score, char inventory[MAX_INVENTORY_CAPACITY], int& inventorycount, bool objectives[NUM_OBJECTIVES], int& trips, char horizontalconn[NUM_FLOORS][ROOMS_PER_FLOOR - 1], char roomentities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM], int entitycounts[NUM_FLOORS][ROOMS_PER_FLOOR]){
-    printHeader("START YOUR MISSION");
-    cout<<"Rescue the passenger and cat, obtain the Train Key, and prepare the train."<<endl;
-    cout<<"Choose a starting floor (1-5) and room (1-4)."<<endl;
-    
+void runSimulation(int& playerfloor, int& playerroom, int& energy, int& time, int& score, char inventory[MAX_INVENTORY_CAPACITY], int& inventorycount, bool objectives[NUM_OBJECTIVES], int& trips, char horizontalconn[NUM_FLOORS][ROOMS_PER_FLOOR - 1], char roomentities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM], int entitycounts[NUM_FLOORS][ROOMS_PER_FLOOR]) {
+    clearScreen();
+    printBand("Terminal : Fast ISB", COLOR_YELLOW);
+    printBand("", COLOR_BAND_TITLE);
+    printBand("T H E   L A S T   T R A I N", COLOR_BAND_TITLE);
+    printBand("", COLOR_BAND_TITLE);
+    cout << '\n';
+    printBand("Two lives to save. One train to catch.", COLOR_CYAN);
+
+    printBand("MISSION BRIEFING", COLOR_BAND_COMMANDS);
+    cout << '\n' << COLOR_YELLOW << "  Mission objectives\n" << COLOR_CYAN
+         << "  01   Rescue the passenger and the cat.\n"
+         << "  02   Find the Train Key.\n"
+         << "  03   Prepare the train at F5-R2.\n\n"
+         << COLOR_YELLOW << "  Starting location\n" << COLOR_CYAN
+         << "  Floor 1-" << NUM_FLOORS << "   |   Room 1-" << ROOMS_PER_FLOOR
+         << "   |   Example: 1 1\n\n";
+
     int actioncounts[6] = {};
     int energynet = 0, timenet = 0;
     bool selected = false;
     while(selected==false){
-        cout<<COLOR_HEADING<<"Enter starting floor and room: "<<COLOR_CYAN;
+        cout << COLOR_HEADING << "  Enter floor and room > " << COLOR_CYAN;
         if(cin>>playerfloor>>playerroom){
             selected = validateStartingRoom(playerfloor, playerroom, horizontalconn);
             if(selected==false){
@@ -297,8 +341,7 @@ void runSimulation(int& playerfloor, int& playerroom, int& energy, int& time, in
         clearScreen();
         renderAsciiBuilding(playerfloor, playerroom, roomentities, entitycounts);
         renderDashboard(playerfloor, playerroom, energy, time, score, inventory, inventorycount, trips);
-        cout<<endl;
-        cout<<COLOR_HEADING<<"--------------------------- COMMANDS ---------------------------"<<COLOR_CYAN<<endl;
+        printHeader("TURN CONTROLS");
         cout<<"  1  Move                                  6  Building Map"<<endl;
         cout<<"  2  Inspect Room                          7  Objectives"<<endl;
         cout<<"  3  Collect Item                          8  Save Game"<<endl;
@@ -433,17 +476,19 @@ void runSimulation(int& playerfloor, int& playerroom, int& energy, int& time, in
     if(energy<=0 || time<=0){
         objectives[OBJ_MISSION_FAILED] = true;
         objectives[OBJ_MISSION_WON] = false;}
-    printHeader("MISSION REPORT");
+    cout << '\n';
     if(objectives[OBJ_MISSION_WON]){
-        cout<<COLOR_GREEN<<"RESULT       VICTORY - both rescues complete and train ready!"<<COLOR_CYAN<<endl;}
+        printBand("MISSION REPORT  /  VICTORY", COLOR_BAND_WIN);
+        cout<<COLOR_GREEN<<"Both rescues complete and train ready."<<COLOR_CYAN<<endl;}
     else if(objectives[OBJ_MISSION_FAILED]){
-        cout<<COLOR_RED<<"RESULT       MISSION FAILED"<<COLOR_CYAN<<endl;
+        printBand("MISSION REPORT  /  FAILED", COLOR_BAND_LOSS);
         if(energy<=0){
             cout<<COLOR_RED<<"Reason       Energy depleted."<<COLOR_CYAN<<endl;}
         if(time<=0){
             cout<<COLOR_RED<<"Reason       Time depleted."<<COLOR_CYAN<<endl;}}
     else{
-        cout<<COLOR_YELLOW<<"RESULT       SESSION ENDED - mission incomplete"<<COLOR_CYAN<<endl;}
+        printBand("MISSION REPORT  /  SESSION ENDED", COLOR_BAND_EXIT);
+        cout<<COLOR_YELLOW<<"Mission incomplete."<<COLOR_CYAN<<endl;}
     cout<<"Score        "<<score<<" / 520"<<endl;
     cout<<"Energy       "<<energy<<" / "<<MAX_ENERGY<<endl;
     cout<<"Time         "<<time<<" / "<<MAX_TIME<<endl;

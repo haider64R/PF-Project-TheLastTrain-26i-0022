@@ -26,16 +26,22 @@ bool stringEquals(const char*a ,const char*b){
     return same;
 }
 
-void printHeader(const char*title){
-    cout<<COLOR_HEADING<<endl;
-    cout<<"-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+"<<endl;
+void printHeader(const char* title) {
+    cout << '\n';
+    printBand(title, COLOR_BAND_COMMANDS);
+}
+
+void printBand(const char* title, const char* color) {
+    const int width = 64;
     int length = 0;
-    while(title[length]!='\0'){
-        length++;}
-    for(int i=0; i<(64-length)/2; i++){
-        cout<<' ';}
-    cout<<title<<endl;
-    cout<<"-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+"<<COLOR_CYAN<<endl;
+    while (title[length] != '\0') length++;
+
+    int padding = length < width ? width - length : 0;
+    cout << color;
+    for (int i = 0; i < padding / 2; i++) cout << ' ';
+    cout << title;
+    for (int i = padding / 2; i < padding; i++) cout << ' ';
+    cout << COLOR_RESET << COLOR_CYAN << '\n';
 }
 
 void clearScreen() {
